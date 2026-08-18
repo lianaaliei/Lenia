@@ -40,3 +40,53 @@ import numpy as np
 from PIL import Image
 
 rng = np.random.default_rng()
+
+
+# ---------------------------------------------------------------------------
+# Kernel & growth function (the entire "physics" of Lenia)
+# ---------------------------------------------------------------------------
+def bell(x, m, s):
+    return np.exp(-((x - m) / s) ** 2 / 2)
+
+def build_kernel(size, R):
+    """A smooth radial bump kernel of radius R, embedded in a `size x size`
+    grid and pre-shifted so FFT-based convolution is circularly correct."""
+    ys, xs = np.meshgrid(np.arange(size), np.arange(size), indexing='ij')
+    ys = (ys - size // 2)
+    xs = (xs - size // 2)
+    r = np.sqrt(xs**2 + ys**2) / R
+    K = bell(r, 0.5, 0.15) * (r < 1.0)
+    K = K / K.sum()
+    K = np.fft.ifftshift(K)  # center kernel at index [0,0] for circular conv
+    return K
+
+def growth(u, mu, sigma):
+    return 2 * bell(u, mu, sigma) - 1
+
+
+class Lenia:
+    def __init__(self, size=256, R=13, T=10, mu=0.15, sigma=0.017, seed=None):
+        self.size = size
+        self.R = R
+        self.dt = 1.0 / T
+        self.mu = mu
+        self.sigma = sigma
+        if seed is not None:
+            global rng
+            rng = np.random.default_rng(seed)
+        self.A = self._random_soup()
+        self.K_fft = np.fft.fft2(build_kernel(size, R))
+
+    def _random_soup(self):
+        """Scatter random circular blobs of noise — the standard Lenia
+        'soup' initialization that reliably self-organizes into gliders."""
+        A = np.zeros((self.size, self.size))
+        n_blobs = rng.integers(28, 40)
+        ys, xs = np.meshgrid(np.arange(self.size), np.arange(self.size), indexing='ij')
+        for _ in range(n_blobs):
+            cy, cx = rng.uniform(0, self.size, 2)
+            rad = rng.uniform(self.R*0.8, self.R*1.6)
+            d2 = (ys-cy)**2 + (xs-cx)**2
+            mask = d2 < rad**2
+            A[mask] = np.maximum(A[mask], rng.uniform(0.4, 1.0, mask.sum()))
+        return A
