@@ -90,3 +90,37 @@ class Lenia:
             mask = d2 < rad**2
             A[mask] = np.maximum(A[mask], rng.uniform(0.4, 1.0, mask.sum()))
         return A
+
+    def step(self):
+        U = np.real(np.fft.ifft2(np.fft.fft2(self.A) * self.K_fft))
+        G = growth(U, self.mu, self.sigma)
+        self.A = np.clip(self.A + self.dt * G, 0, 1)
+
+
+# ---------------------------------------------------------------------------
+# Rendering
+# ---------------------------------------------------------------------------
+def hex_to_rgb(h):
+    h = h.lstrip('#')
+    return np.array([int(h[i:i+2],16) for i in (0,2,4)], dtype=float)
+
+def make_gradient(colors, n=256):
+    rgbs = [hex_to_rgb(c) for c in colors]
+    segs = len(rgbs)-1
+    out = np.zeros((n,3))
+    for i in range(n):
+        t = i/(n-1)*segs
+        seg = min(int(t), segs-1)
+        lt = t-seg
+        out[i] = rgbs[seg]*(1-lt) + rgbs[seg+1]*lt
+    return out.astype(np.uint8)
+
+PALETTE = make_gradient(["#050510", "#1a1650", "#7c3aed", "#22d3ee", "#d9fbff"])
+
+def frame_to_image(A, upscale=2):
+    idx = np.clip((A*255).astype(int), 0, 255)
+    rgb = PALETTE[idx]
+    img = Image.fromarray(rgb.astype(np.uint8))
+    if upscale != 1:
+        img = img.resize((A.shape[1]*upscale, A.shape[0]*upscale), Image.BICUBIC)
+    return img
