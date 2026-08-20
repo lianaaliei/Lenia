@@ -124,3 +124,45 @@ def frame_to_image(A, upscale=2):
     if upscale != 1:
         img = img.resize((A.shape[1]*upscale, A.shape[0]*upscale), Image.BICUBIC)
     return img
+
+
+def run(size, steps, out_prefix, R=13, T=10, mu=0.15, sigma=0.017, seed=None, upscale=2):
+    sim = Lenia(size=size, R=R, T=T, mu=mu, sigma=sigma, seed=seed)
+    frames = []
+    save_every = max(1, steps//150)
+    for i in range(steps):
+        sim.step()
+        if i % save_every == 0:
+            frames.append(frame_to_image(sim.A, upscale=upscale))
+        print(f"  step {i+1}/{steps}", end="\r")
+    print()
+
+    png_path = f"{out_prefix}.png"
+    gif_path = f"{out_prefix}.gif"
+    frames[-1].save(png_path)
+    keep = frames[-100:] if len(frames) > 100 else frames
+    keep[0].save(gif_path, save_all=True, append_images=keep[1:], duration=45, loop=0)
+    return png_path, gif_path, sim
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Lenia — continuous cellular automaton artificial life")
+    parser.add_argument("--size", type=int, default=256)
+    parser.add_argument("--steps", type=int, default=400)
+    parser.add_argument("--R", type=int, default=13, help="kernel radius")
+    parser.add_argument("--T", type=int, default=10, help="time resolution (1/dt)")
+    parser.add_argument("--mu", type=float, default=0.15, help="growth center")
+    parser.add_argument("--sigma", type=float, default=0.017, help="growth width")
+    parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--out", default="lenia_run")
+    args = parser.parse_args()
+
+    print(f"Simulating Lenia: {args.size}x{args.size}, R={args.R}, mu={args.mu}, sigma={args.sigma}")
+    png, gif, sim = run(args.size, args.steps, args.out, R=args.R, T=args.T,
+                         mu=args.mu, sigma=args.sigma, seed=args.seed)
+    print(f"Saved {png} and {gif}")
+    print(f"Final field mean activity: {sim.A.mean():.4f}")
+
+
+if __name__ == "__main__":
+    main()
