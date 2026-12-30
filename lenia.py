@@ -146,7 +146,7 @@ def run(size, steps, out_prefix, R=13, T=10, mu=0.15, sigma=0.017, seed=None, up
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Lenia — continuous cellular automaton artificial life")
+    parser = argparse.ArgumentParser(description="Lenia · continuous cellular automaton artificial life")
     parser.add_argument("--size", type=int, default=256)
     parser.add_argument("--steps", type=int, default=400)
     parser.add_argument("--R", type=int, default=13, help="kernel radius")
